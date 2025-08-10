@@ -9,22 +9,37 @@ document.addEventListener('DOMContentLoaded', () => {
     const questions = [
         { key: 'when', text: 'いつのできごと？', subText: '（例：きょうのあさ、きのうのよる）' },
         { key: 'where', text: 'どこであったこと？', subText: '（例：がっこう、こうえん）' },
-        { key: 'who', text: 'だれといた？', subText: '（例：ともだち、かぞく）' },
         {
             key: 'what', text: 'なにをしたの？',
             deepDive: [
-                { key: 'how', text: 'どうやってそこまで行ったの？' },
-                { key: 'time', text: 'どれくらいの時間がかかった？' },
-                { key: 'detail', text: 'とちゅうでなにかおもしろいことはあった？' },
+                { key: 'what_who', text: 'だれといっしょにやったの？' },
+                { key: 'what_time', text: 'どのくらいの時間やったの？' },
+                { key: 'what_env', text: 'そのとき、まわりはどんなようすだった？' },
+                { key: 'what_freq', text: 'はじめてやったこと？ それとも何回もやったこと？' },
+                { key: 'what_hard', text: 'やってみて、むずかしかったところはあった？' },
+                { key: 'what_fun', text: 'いちばんおもしろかった場面はどこ？' },
+                { key: 'what_sense', text: 'そのとき何か音やにおいはあった？' },
+                { key: 'what_others', text: 'ほかの人はどんな反応をしてた？' },
+                { key: 'what_discover', text: 'やってみて、新しく気づいたことはあった？' },
+                { key: 'what_next', text: 'またやるときは、何を変えたい？' }
             ]
         },
         {
             key: 'feeling', text: 'どんなきもちだった？',
             deepDive: [
-                { key: 'why', text: 'どうしてそう感じたのかな？' },
+                { key: 'feel_when', text: 'その気持ちはいつから感じたの？' },
+                { key: 'feel_why', text: 'どうしてそう思ったの？' },
+                { key: 'feel_body', text: '体はどんなふうになった？（笑った、ドキドキした、など）' },
+                { key: 'feel_last', text: 'その気持ちはずっと続いた？' },
+                { key: 'feel_trigger', text: '気持ちが変わったきっかけはあった？' },
+                { key: 'feel_talk', text: 'だれかにその気持ちを話した？' },
+                { key: 'feel_face', text: 'そのときの顔はどんな表情だったと思う？' },
+                { key: 'feel_others', text: 'ほかの人も同じ気持ちだったと思う？' },
+                { key: 'feel_size', text: 'その気持ちは大きかった？それとも少しだけ？' },
+                { key: 'feel_again', text: 'その気持ちをもう一度味わいたい？' }
             ]
         },
-        { key: 'photo', text: 'しゃしんをのせる？', subText: '（しゃしんがあれば、もっとすてきな日記になるよ）' } 
+        { key: 'photo', text: 'しゃしんをのせる？', subText: '（しゃしんがあれば、もっとすてきな日記になるよ）' }
     ];
 
     let currentQuestionIndex = 0;
@@ -73,7 +88,6 @@ document.addEventListener('DOMContentLoaded', () => {
             answers[question.key] = input.value;
         }
         
-        // 深掘り質問の処理
         if (question.deepDive && input.value) {
             askDeepDive(question, 0);
         } else {
@@ -128,8 +142,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (answers.photo) {
             const reader = new FileReader();
             reader.onload = function(e) {
-                document.getElementById('diary-image').src = e.target.result;
-                generateFinalPdf();
+                const imgElement = document.getElementById('diary-image');
+                if (imgElement) {
+                    imgElement.src = e.target.result;
+                }
             }
             reader.readAsDataURL(answers.photo);
             contentHtml += `<img id="diary-image" src="" alt="日記の写真">`;
@@ -138,17 +154,38 @@ document.addEventListener('DOMContentLoaded', () => {
         let diaryText = ``;
         if(answers.when) diaryText += `【いつ】\n${answers.when}\n\n`;
         if(answers.where) diaryText += `【どこで】\n${answers.where}\n\n`;
-        if(answers.who) diaryText += `【だれと】\n${answers.who}\n\n`;
-        if(answers.what) {
+        
+        // 動的に深掘り質問の答えを組み立てる
+        const whatQuestion = questions.find(q => q.key === 'what');
+        if (answers.what) {
             diaryText += `【なにをした？】\n${answers.what}\n`;
-            if(answers.deepDives && answers.deepDives.how) diaryText += `  - どうやって行った: ${answers.deepDives.how}\n`;
-            if(answers.deepDives && answers.deepDives.time) diaryText += `  - かかった時間: ${answers.deepDives.time}\n`;
-            if(answers.deepDives && answers.deepDives.detail) diaryText += `  - 途中のこと: ${answers.deepDives.detail}\n`;
-            diaryText += `\n`;
+            let details = [];
+            if (whatQuestion && whatQuestion.deepDive) {
+                whatQuestion.deepDive.forEach(dq => {
+                    if (answers.deepDives && answers.deepDives[dq.key]) {
+                        // 質問文から「？」を除いてラベルにする
+                        const label = dq.text.replace('？', '');
+                        details.push(`  - ${label}: ${answers.deepDives[dq.key]}`);
+                    }
+                });
+            }
+            if (details.length > 0) diaryText += details.join('\n') + '\n';
+            diaryText += '\n';
         }
-        if(answers.feeling) {
+
+        const feelingQuestion = questions.find(q => q.key === 'feeling');
+        if (answers.feeling) {
             diaryText += `【どんなきもち？】\n${answers.feeling}\n`;
-            if(answers.deepDives && answers.deepDives.why) diaryText += `  - なぜなら: ${answers.deepDives.why}\n`;
+            let details = [];
+            if (feelingQuestion && feelingQuestion.deepDive) {
+                feelingQuestion.deepDive.forEach(dq => {
+                    if (answers.deepDives && answers.deepDives[dq.key]) {
+                        const label = dq.text.replace('？', '');
+                        details.push(`  - ${label}: ${answers.deepDives[dq.key]}`);
+                    }
+                });
+            }
+            if (details.length > 0) diaryText += details.join('\n') + '\n';
         }
 
         contentHtml += `<p>${diaryText.trim()}</p>`;
@@ -156,16 +193,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function generateFinalPdf() {
-        const element = document.getElementById('pdf-content');
-        html2canvas(element).then(canvas => {
-            const imgData = canvas.toDataURL('image/png');
-            const pdf = new jsPDF();
-            const imgProps = pdf.getImageProperties(imgData);
-            const pdfWidth = pdf.internal.pageSize.getWidth();
-            const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-            pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-            pdf.save("kyouno_dekigoto.pdf");
-        });
+        // Give images time to load before rendering canvas
+        setTimeout(() => {
+            const element = document.getElementById('pdf-content');
+            html2canvas(element, { scale: 2 }).then(canvas => { // Increase scale for better quality
+                const imgData = canvas.toDataURL('image/png');
+                const pdf = new jsPDF({
+                    orientation: 'p',
+                    unit: 'px',
+                    format: [canvas.width, canvas.height]
+                });
+                pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+                pdf.save("kyouno_dekigoto.pdf");
+            });
+        }, 500); // 500ms delay to allow image to render
     }
 
     downloadPdfBtn.addEventListener('click', generateFinalPdf);
